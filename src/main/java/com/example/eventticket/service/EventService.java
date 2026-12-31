@@ -6,7 +6,9 @@ import com.example.eventticket.dto.PageResponse;
 import com.example.eventticket.entity.Event;
 import com.example.eventticket.exception.ConflictException;
 import com.example.eventticket.exception.ResourceNotFoundException;
+import com.example.eventticket.repository.BookingRepository;
 import com.example.eventticket.repository.EventRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -20,9 +22,11 @@ public class EventService {
     private static final int MAX_PAGE_SIZE = 100;
 
     private final EventRepository eventRepository;
+    private final BookingRepository bookingRepository;
 
-    public EventService(EventRepository eventRepository) {
+    public EventService(EventRepository eventRepository, BookingRepository bookingRepository) {
         this.eventRepository = eventRepository;
+        this.bookingRepository = bookingRepository;
     }
 
     @Transactional
@@ -87,7 +91,15 @@ public class EventService {
     @Transactional
     public void delete(Long id) {
         Event event = findEvent(id);
-        eventRepository.delete(event);
+        if (bookingRepository.existsByEventId(id)) {
+            throw new ConflictException("Cannot delete an event that has bookings");
+        }
+        try {
+            eventRepository.delete(event);
+            eventRepository.flush();
+        } catch (DataIntegrityViolationException ex) {
+            throw new ConflictException("Cannot delete an event that has bookings");
+        }
     }
 
     private Event findEvent(Long id) {

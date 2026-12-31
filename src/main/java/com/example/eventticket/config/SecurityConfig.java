@@ -33,9 +33,11 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/health", "/api/events", "/api/events/*").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/events/*/bookings").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/health", "/api/events", "/api/events/*").permitAll()
                         .requestMatchers("/api/events", "/api/events/**").hasRole("ADMIN")
+                        .requestMatchers("/api/bookings", "/api/bookings/**").hasRole("USER")
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(exceptions -> exceptions

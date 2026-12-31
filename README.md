@@ -103,9 +103,10 @@ Authorization: Bearer <token>
 | --- | --- |
 | Public | `GET /api/health`, `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/events`, `GET /api/events/{id}`, Swagger UI and OpenAPI docs |
 | `USER` or `ADMIN` | `GET /api/auth/me` |
-| `ADMIN` only | `POST /api/events`, `PUT /api/events/{id}`, `DELETE /api/events/{id}`, and any other non-`GET` path under `/api/events/**` |
+| `USER` only | `POST /api/bookings`, `GET /api/bookings`, `DELETE /api/bookings/{id}` |
+| `ADMIN` only | `POST /api/events`, `PUT /api/events/{id}`, `DELETE /api/events/{id}`, `GET /api/events/{id}/bookings`, and any other non-`GET` path under `/api/events/**` |
 
-Any other endpoint requires a valid token. Missing, malformed, expired or tampered tokens receive `401`; a valid token without the required role receives `403`. Both use the standard error JSON shape.
+Each account has exactly one role: an `ADMIN` cannot use `/api/bookings/**`, and a `USER` cannot use admin event endpoints. Any other endpoint requires a valid token. Missing, malformed, expired or tampered tokens receive `401`; a valid token without the required role receives `403`. Both use the standard error JSON shape.
 
 ### Endpoints
 
@@ -119,7 +120,11 @@ Any other endpoint requires a valid token. Missing, malformed, expired or tamper
 | `GET` | `/api/events?page=0&size=10&search=` | Public | Paginated event list, optionally filtered by title, venue or description |
 | `GET` | `/api/events/{id}` | Public | Event details |
 | `PUT` | `/api/events/{id}` | `ADMIN` | Update an event |
-| `DELETE` | `/api/events/{id}` | `ADMIN` | Delete an event (`204`) |
+| `DELETE` | `/api/events/{id}` | `ADMIN` | Delete an event (`204`); rejected with `409` if the event has bookings |
+| `GET` | `/api/events/{id}/bookings?page=0&size=10` | `ADMIN` | Paginated bookings for one event, newest first |
+| `POST` | `/api/bookings` | `USER` | Book seats for an event (`201`) |
+| `GET` | `/api/bookings?page=0&size=10` | `USER` | Current user's bookings, newest first |
+| `DELETE` | `/api/bookings/{id}` | `USER` | Cancel one of the current user's bookings (`200`, status `CANCELLED`) |
 
 ### Registration and login
 
@@ -205,6 +210,55 @@ Validation rules for events:
 - list parameters: `page >= 0`, `1 <= size <= 100`, `search` at most 200 characters
 - path `id`: positive number
 
+An event can only be deleted when it has no booking records, including cancelled ones. Otherwise the request returns `409` so booking history is not silently removed.
+
+### Bookings
+
+Booking request (`USER` only):
+
+```json
+{
+  "eventId": 3,
+  "seats": 2
+}
+```
+
+Booking response (`201` on create, `200` on cancel):
+
+```json
+{
+  "id": 1,
+  "event": {
+    "id": 3,
+    "title": "Java Summit 2027",
+    "venue": "Bengaluru International Centre",
+    "dateTime": "2027-03-15T09:30:00",
+    "price": 1499.00
+  },
+  "user": {
+    "id": 2,
+    "name": "Ananya Rao",
+    "email": "ananya@example.com"
+  },
+  "seats": 2,
+  "totalPrice": 2998.00,
+  "status": "CONFIRMED",
+  "createdAt": "2026-12-31T11:05:36.069761Z"
+}
+```
+
+Rules:
+
+- `eventId`: required, positive number of an existing event
+- `seats`: required integer, at least `1`
+- Events whose `dateTime` is now or in the past cannot be booked (`409`)
+- Requesting more seats than `availableSeats` returns `409` with the number of seats remaining
+- Creating a booking decrements `availableSeats` and inserts a `CONFIRMED` booking in one transaction; `Event` uses `@Version`, so a concurrent booking or event update that changes the same event returns `409` `CONCURRENCY_CONFLICT` instead of overbooking. Failed requests roll back completely; the client can retry after a conflict.
+- `DELETE /api/bookings/{id}` cancels only a booking owned by the current user. A missing booking or another user's booking returns `404`. Cancelling sets `status` to `CANCELLED` and restores the seats in the same transaction; cancelling it again returns `409`. The write lock on the booking ensures parallel cancels restore seats only once.
+- `GET /api/bookings` returns only the current user's bookings. `GET /api/events/{id}/bookings` is the `ADMIN` view of all bookings for an event (including the booker's id, name and email). Both lists are paginated newest first, include `CONFIRMED` and `CANCELLED` bookings, and accept `page >= 0` and `1 <= size <= 100`.
+- `totalPrice` is the event's current `price` multiplied by `seats`.
+- Booking endpoints require `USER`; the per-event admin list requires `ADMIN`.
+
 ### Errors
 
 All errors use one JSON shape, including authentication and authorization failures from the security layer:
@@ -226,10 +280,10 @@ All errors use one JSON shape, including authentication and authorization failur
 - `400` `INVALID_REQUEST`: malformed JSON, missing body, or wrong parameter type
 - `401` `UNAUTHORIZED`: invalid login credentials, or missing, invalid or expired access token
 - `403` `FORBIDDEN`: authenticated user does not have the required role
-- `404` `NOT_FOUND`: resource or route not found
+- `404` `NOT_FOUND`: resource or route not found (missing event or booking; another user's booking is treated as not found)
 - `405` `METHOD_NOT_ALLOWED`: HTTP method not supported by the endpoint
-- `409` `CONFLICT`: request breaks a business rule (for example, duplicate email or reducing seats below booked seats)
-- `409` `CONCURRENCY_CONFLICT`: concurrent update detected by `@Version`
+- `409` `CONFLICT`: request breaks a business rule (duplicate email, reducing seats below booked seats, booking a started event, not enough seats, cancelling an already cancelled booking, or deleting an event that has bookings)
+- `409` `CONCURRENCY_CONFLICT`: concurrent update detected by `@Version` (for example simultaneous bookings, cancels or an admin event edit)
 - `415` `UNSUPPORTED_MEDIA_TYPE`: request body is not JSON
 - `500` `INTERNAL_ERROR`: unexpected server error (details are logged, not returned)
 
@@ -242,11 +296,11 @@ src/main/java/com/example/eventticket
   config/       Security, JWT, admin bootstrap, OpenAPI and application properties
   controller/   REST controllers
   dto/          Request, response and error records
-  entity/       JPA entities (Event, User, Role)
+  entity/       JPA entities (Event, User, Role, Booking, BookingStatus)
   exception/    Custom exceptions and global error handler
   repository/   Spring Data repositories
   security/     JSON 401 and 403 handlers for Spring Security
-  service/      Business logic (events, auth, JWT, health)
+  service/      Business logic (events, bookings, auth, JWT, health)
 src/main/resources
   application.properties
 ```
@@ -257,7 +311,7 @@ src/main/resources
 - [x] Stage 2: Event CRUD
 - [x] Stage 3: Validation and error handling
 - [x] Stage 4: Users, JWT and roles
-- [ ] Stage 5: Booking and cancelling
+- [x] Stage 5: Booking and cancelling
 - [ ] Stage 6: Frontend pages
 - [ ] Stage 7: Tests (JUnit, Mockito, MockMvc), including overbooking
 - [ ] Stage 8: Dockerfile and deployment to Render with a Neon database

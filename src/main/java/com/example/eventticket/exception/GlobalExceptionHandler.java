@@ -12,7 +12,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.ObjectError;
 import org.springframework.validation.method.ParameterValidationResult;
@@ -125,9 +125,9 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.CONFLICT, "CONFLICT", ex.getMessage(), request, List.of());
     }
 
-    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    @ExceptionHandler(OptimisticLockingFailureException.class)
     public ResponseEntity<ApiErrorResponse> handleOptimisticLock(
-            ObjectOptimisticLockingFailureException ex, HttpServletRequest request) {
+            OptimisticLockingFailureException ex, HttpServletRequest request) {
         log.warn("Optimistic lock conflict on {} {}", request.getMethod(), request.getRequestURI());
         return error(HttpStatus.CONFLICT, "CONCURRENCY_CONFLICT",
                 "The resource was modified by another request. Please try again.", request, List.of());
