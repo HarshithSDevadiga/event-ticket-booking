@@ -316,10 +316,11 @@ Behaviour:
 - After login or registration the app returns only to a safe in-app page (`next` parameter); external or unknown targets fall back to the role's home page. `next` is preserved between the login and register links.
 - Role gates: `admin.html` explains that it is for administrators when opened by a `USER`, and `bookings.html` explains that it is for user accounts when opened by an `ADMIN`. Events can be browsed by anyone.
 - Admin accounts cannot book seats: the event page explains that a user account is required and offers to sign in as a user. Past events show the booking as closed; sold-out events show the sold-out state.
+- A user can book the same event more than once. When the signed-in user already has a confirmed booking for the event, the primary button reads `Book additional`; each booking is stored and managed separately on `bookings.html`.
 - Forms validate input in the browser using the same rules as the API and also display server-side validation messages next to the fields. Other API errors appear as an alert on the page.
 - If a booking or cancellation fails with a conflict (for example seats were taken or the booking was already cancelled elsewhere), the page reloads the latest event or booking list and keeps the error visible, so the user can retry.
 - Prices are displayed in Indian rupees (`en-IN`, `₹`). Event date-times are shown as the local date-time entered by the admin; booking timestamps are shown in the browser's local time zone.
-- Destructive actions (cancel booking, delete event) use an inline confirmation step instead of browser dialogs. `Escape` or the secondary button closes the step and returns focus to the trigger.
+- Booking seats, cancelling a booking and deleting an event use an inline confirmation step instead of browser dialogs. The booking confirmation repeats the event, seat count and total before `POST /api/bookings` is sent (with a separate note when it will be an additional booking). `Escape` or the secondary button closes the step and returns focus to the trigger.
 - All dynamic text is inserted with DOM APIs and `textContent`; user or event content is never parsed as HTML.
 
 Every page carries a strict Content Security Policy (`default-src 'self'; script-src 'self'; style-src 'self'; ...`) and is served with the same security headers as the rest of the application.

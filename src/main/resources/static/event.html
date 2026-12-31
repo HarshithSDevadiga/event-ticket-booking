@@ -97,9 +97,22 @@
                             <span>Total</span>
                             <strong id="booking-total" class="total-amount"></strong>
                         </div>
-                        <button id="booking-submit" type="submit" class="btn btn-primary btn-block">Book seats</button>
-                        <p class="form-note">Final availability is checked when you confirm the booking.</p>
+                        <div id="booking-actions" class="booking-actions">
+                            <button id="booking-submit" type="submit" class="btn btn-primary btn-block">Book seats</button>
+                            <p class="form-note">Review the details in the confirmation step before the booking is submitted.</p>
+                        </div>
                     </form>
+
+                    <div id="booking-confirm" class="inline-confirm" role="group" aria-labelledby="booking-confirm-title" hidden>
+                        <div class="inline-confirm-body">
+                            <p id="booking-confirm-title" class="inline-confirm-title">Confirm this booking?</p>
+                            <p id="booking-confirm-text" class="inline-confirm-text"></p>
+                        </div>
+                        <div class="inline-confirm-actions">
+                            <button id="booking-confirm-submit" type="button" class="btn btn-primary btn-small">Confirm booking</button>
+                            <button id="booking-confirm-cancel" type="button" class="btn btn-secondary btn-small">Keep editing</button>
+                        </div>
+                    </div>
                 </aside>
             </div>
         </article>

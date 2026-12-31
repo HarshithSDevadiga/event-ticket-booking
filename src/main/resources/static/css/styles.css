@@ -1014,6 +1014,12 @@ textarea::placeholder {
     margin-top: 18px;
 }
 
+.booking-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
 .booking-total {
     display: flex;
     align-items: baseline;

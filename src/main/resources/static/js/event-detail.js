@@ -29,10 +29,16 @@ import {
 } from './ui.js';
 
 const eventId = parsePositiveId(new URLSearchParams(location.search).get('id') || '');
+const BOOK_BUTTON_LABEL = 'Book seats';
+const BOOK_ADDITIONAL_BUTTON_LABEL = 'Book additional';
+const CONFIRM_BUTTON_LABEL = 'Confirm booking';
+const BOOKING_SCAN_PAGE_SIZE = 100;
 
 let currentEvent = null;
 let requestId = 0;
-let submitting = false;
+let hasConfirmedBooking = false;
+let pendingBooking = null;
+let bookingInFlight = false;
 
 const dom = {
     feedback: document.getElementById('event-feedback'),
@@ -53,7 +59,12 @@ const dom = {
     seatsInput: document.getElementById('seats'),
     seatsHint: document.getElementById('seats-hint'),
     total: document.getElementById('booking-total'),
-    submit: document.getElementById('booking-submit')
+    submit: document.getElementById('booking-submit'),
+    confirmBox: document.getElementById('booking-confirm'),
+    confirmTitle: document.getElementById('booking-confirm-title'),
+    confirmText: document.getElementById('booking-confirm-text'),
+    confirmSubmit: document.getElementById('booking-confirm-submit'),
+    confirmCancel: document.getElementById('booking-confirm-cancel')
 };
 
 function parseSeatInput(value) {
@@ -74,10 +85,49 @@ function updateTotal() {
     dom.total.textContent = formatPrice(Number(currentEvent.price) * seats);
 }
 
-function setSubmitting(value) {
-    submitting = value;
-    dom.submit.disabled = value;
-    dom.submit.textContent = value ? 'Booking...' : 'Book seats';
+function updateBookButton() {
+    dom.submit.textContent = hasConfirmedBooking ? BOOK_ADDITIONAL_BUTTON_LABEL : BOOK_BUTTON_LABEL;
+}
+
+function setConfirmSubmitting(value) {
+    bookingInFlight = value;
+    dom.confirmSubmit.disabled = value;
+    dom.confirmCancel.disabled = value;
+    dom.confirmSubmit.textContent = value ? 'Booking...' : CONFIRM_BUTTON_LABEL;
+}
+
+function resetConfirmation() {
+    pendingBooking = null;
+    dom.confirmBox.hidden = true;
+    dom.confirmSubmit.disabled = false;
+    dom.confirmCancel.disabled = false;
+    dom.confirmSubmit.textContent = CONFIRM_BUTTON_LABEL;
+}
+
+function closeConfirmation({ focusSubmit = true } = {}) {
+    resetConfirmation();
+    dom.form.hidden = false;
+    if (focusSubmit) {
+        dom.submit.focus();
+    }
+}
+
+function openConfirmation(seats) {
+    const total = Number(currentEvent.price) * seats;
+    pendingBooking = { seats };
+    updateBookButton();
+    dom.confirmTitle.textContent = hasConfirmedBooking
+        ? 'Confirm additional booking?'
+        : 'Confirm this booking?';
+    dom.confirmText.textContent = hasConfirmedBooking
+        ? `Add ${formatSeats(seats)} for ${currentEvent.title}, total ${formatPrice(total)}. This will be a separate booking from your existing one.`
+        : `Reserve ${formatSeats(seats)} for ${currentEvent.title}, total ${formatPrice(total)}. You can cancel it later from My bookings.`;
+    dom.confirmSubmit.disabled = false;
+    dom.confirmCancel.disabled = false;
+    dom.confirmSubmit.textContent = CONFIRM_BUTTON_LABEL;
+    dom.form.hidden = true;
+    dom.confirmBox.hidden = false;
+    dom.confirmCancel.focus();
 }
 
 function switchAccount() {
@@ -100,6 +150,7 @@ function renderBookingMessage({ title, message, actions = [] }) {
 function renderBookingOptions(event, options = {}) {
     const { preserveFeedback = false } = options;
 
+    resetConfirmation();
     dom.bookingNote.replaceChildren();
     dom.form.hidden = true;
     if (!preserveFeedback) {
@@ -146,6 +197,7 @@ function renderBookingOptions(event, options = {}) {
         return;
     }
 
+    updateBookButton();
     dom.form.hidden = false;
     dom.seatsInput.max = String(event.availableSeats);
     dom.seatsHint.textContent = `Choose between 1 and ${formatSeats(event.availableSeats)}.`;
@@ -186,6 +238,32 @@ function showNotFound(message) {
     });
 }
 
+async function hasExistingConfirmedBooking(targetEventId) {
+    const session = getSession();
+    if (!session || session.user.role !== 'USER') {
+        return false;
+    }
+    try {
+        let page = 0;
+        let totalPages = 1;
+        while (page < totalPages) {
+            const data = await apiFetch(
+                `/api/bookings?page=${page}&size=${BOOKING_SCAN_PAGE_SIZE}`
+            );
+            if (Array.isArray(data.content) && data.content.some(
+                (booking) => booking.event.id === targetEventId && booking.status === 'CONFIRMED'
+            )) {
+                return true;
+            }
+            totalPages = Number.isInteger(data.totalPages) ? data.totalPages : 0;
+            page += 1;
+        }
+    } catch (error) {
+        handleAuthError(error);
+    }
+    return false;
+}
+
 async function loadEvent() {
     if (!eventId) {
         showNotFound('This event link is invalid. Choose an event from the list to continue.');
@@ -198,10 +276,14 @@ async function loadEvent() {
     dom.details.hidden = true;
 
     try {
-        const event = await apiFetch(`/api/events/${eventId}`, { auth: false });
+        const [event, confirmed] = await Promise.all([
+            apiFetch(`/api/events/${eventId}`, { auth: false }),
+            hasExistingConfirmedBooking(eventId)
+        ]);
         if (request !== requestId) {
             return;
         }
+        hasConfirmedBooking = confirmed;
         dom.loading.hidden = true;
         document.title = `${event.title} | Event Tickets`;
         applyEvent(event);
@@ -253,9 +335,9 @@ async function refreshEventAfterConflict() {
     }
 }
 
-async function handleBookingSubmit(event) {
+function handleBookingSubmit(event) {
     event.preventDefault();
-    if (submitting || !currentEvent) {
+    if (bookingInFlight || pendingBooking || !currentEvent) {
         return;
     }
 
@@ -269,16 +351,32 @@ async function handleBookingSubmit(event) {
         return;
     }
 
-    setSubmitting(true);
+    openConfirmation(validation.seats);
+}
+
+async function handleConfirmBooking() {
+    if (bookingInFlight || !pendingBooking || !currentEvent) {
+        return;
+    }
+
+    const { seats } = pendingBooking;
+    const wasAdditional = hasConfirmedBooking;
+    setConfirmSubmitting(true);
+
     try {
         const booking = await apiFetch('/api/bookings', {
             method: 'POST',
-            body: { eventId: currentEvent.id, seats: validation.seats }
+            body: { eventId: currentEvent.id, seats }
         });
+
+        setConfirmSubmitting(false);
+        pendingBooking = null;
+        hasConfirmedBooking = true;
+        resetConfirmation();
 
         renderAlert(dom.bookingSuccess, {
             tone: 'success',
-            title: 'Booking confirmed',
+            title: wasAdditional ? 'Additional booking confirmed' : 'Booking confirmed',
             message: `${formatSeats(booking.seats)} reserved for ${booking.event.title}. Total ${formatPrice(booking.totalPrice)}. Booking #${booking.id}.`,
             link: { href: 'bookings.html', label: 'View my bookings' }
         });
@@ -297,6 +395,8 @@ async function handleBookingSubmit(event) {
         dom.seatsInput.value = '1';
         updateTotal();
     } catch (error) {
+        setConfirmSubmitting(false);
+        closeConfirmation();
         if (handleAuthError(error)) {
             return;
         }
@@ -318,8 +418,6 @@ async function handleBookingSubmit(event) {
         if (error instanceof ApiError && error.status === 409) {
             await refreshEventAfterConflict();
         }
-    } finally {
-        setSubmitting(false);
     }
 }
 
@@ -332,6 +430,18 @@ function init() {
         updateTotal();
     });
     dom.form.addEventListener('submit', handleBookingSubmit);
+    dom.confirmBox.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !bookingInFlight) {
+            event.preventDefault();
+            closeConfirmation();
+        }
+    });
+    dom.confirmCancel.addEventListener('click', () => {
+        if (!bookingInFlight) {
+            closeConfirmation();
+        }
+    });
+    dom.confirmSubmit.addEventListener('click', handleConfirmBooking);
 
     loadEvent();
 }
