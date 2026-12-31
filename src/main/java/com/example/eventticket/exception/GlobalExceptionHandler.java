@@ -15,6 +15,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.ObjectError;
+import org.springframework.validation.method.ParameterErrors;
 import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -55,12 +56,22 @@ public class GlobalExceptionHandler {
             HandlerMethodValidationException ex, HttpServletRequest request) {
         List<FieldViolation> fieldErrors = new ArrayList<>();
         for (ParameterValidationResult result : ex.getParameterValidationResults()) {
-            String field = result.getMethodParameter().getParameterName();
-            if (field == null) {
-                field = "parameter";
+            String parameterName = result.getMethodParameter().getParameterName();
+            if (parameterName == null) {
+                parameterName = "parameter";
             }
-            for (MessageSourceResolvable error : result.getResolvableErrors()) {
-                fieldErrors.add(new FieldViolation(field, defaultMessage(error.getDefaultMessage())));
+            if (result instanceof ParameterErrors parameterErrors) {
+                // A cascaded @Valid argument (for example a request body) reports the bean's own field names.
+                for (FieldError error : parameterErrors.getFieldErrors()) {
+                    fieldErrors.add(new FieldViolation(error.getField(), defaultMessage(error.getDefaultMessage())));
+                }
+                for (ObjectError error : parameterErrors.getGlobalErrors()) {
+                    fieldErrors.add(new FieldViolation(parameterName, defaultMessage(error.getDefaultMessage())));
+                }
+            } else {
+                for (MessageSourceResolvable error : result.getResolvableErrors()) {
+                    fieldErrors.add(new FieldViolation(parameterName, defaultMessage(error.getDefaultMessage())));
+                }
             }
         }
         for (MessageSourceResolvable error : ex.getCrossParameterValidationResults()) {

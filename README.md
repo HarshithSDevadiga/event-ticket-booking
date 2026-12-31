@@ -88,7 +88,14 @@ Use a long random value for `JWT_SECRET` and different values from the placehold
 .\mvnw.cmd test
 ```
 
-The context-load test needs the same database, JWT and admin environment variables as the application.
+The suite needs PostgreSQL running and the same `DB_*`, `JWT_*` and `ADMIN_*` environment variables as the application.
+
+- **Unit tests (JUnit, Mockito, AssertJ)**: service business rules, including seat availability, past-event bookings, ownership checks, seat restoration on cancel, optimistic-lock failures, DTO mapping, JWT claims, validation rules for event/booking/auth requests, and admin bootstrap.
+- **MVC slice tests (`@WebMvcTest` with the real security configuration)**: request validation, status codes, error response shape, sorted `fieldErrors`, pagination parameters, and `USER`/`ADMIN`/anonymous access rules for every endpoint. The global error handler is also tested on its own with standalone MockMvc.
+- **Full-stack integration tests (`@SpringBootTest` against real PostgreSQL)**: registration and login, `/api/auth/me`, event CRUD, the complete booking and cancellation lifecycle, per-user and per-event booking lists, the role access matrix, invalid and expired tokens, static pages with their CSP meta tags, and OpenAPI/Swagger endpoints.
+- **Overbooking and concurrency tests**: ten threads race to book two seats each from a ten-seat event, and four threads race to cancel the same booking. The tests assert against the database that confirmed bookings never exceed capacity, the remaining-seat count stays consistent, and a booking's seats are restored only once. Only business conflicts or optimistic-lock failures are accepted as rejections.
+
+Tests create uniquely named rows and remove them afterwards, leaving the seeded admin account untouched. Run a single test class with `.\mvnw.cmd test "-Dtest=BookingConcurrencyIntegrationTest"`.
 
 ## API
 
@@ -278,7 +285,7 @@ All errors use one JSON shape, including authentication and authorization failur
 }
 ```
 
-- `400` `VALIDATION_ERROR`: request body or parameter validation failed (`fieldErrors` lists each problem)
+- `400` `VALIDATION_ERROR`: request body or parameter validation failed (`fieldErrors` lists each problem; request-body errors use the DTO field names such as `title` or `seats`, including on endpoints that also validate a path or query parameter)
 - `400` `INVALID_REQUEST`: malformed JSON, missing body, or wrong parameter type
 - `401` `UNAUTHORIZED`: invalid login credentials, or missing, invalid or expired access token
 - `403` `FORBIDDEN`: authenticated user does not have the required role
@@ -332,6 +339,13 @@ src/main/java/com/example/eventticket
 src/main/resources
   application.properties
   static/       Frontend pages, CSS, ES module scripts and favicon
+src/test/java/com/example/eventticket
+  config/       JWT property and admin bootstrap unit tests
+  controller/   MockMvc tests for controllers, validation and role rules
+  exception/    Global error handler tests
+  integration/  Real-PostgreSQL API and concurrency tests
+  service/      Mockito unit tests for services
+  support/      Shared JWT test configuration
 ```
 
 ## Build progress
@@ -342,5 +356,5 @@ src/main/resources
 - [x] Stage 4: Users, JWT and roles
 - [x] Stage 5: Booking and cancelling
 - [x] Stage 6: Frontend pages
-- [ ] Stage 7: Tests (JUnit, Mockito, MockMvc), including overbooking
+- [x] Stage 7: Tests (JUnit, Mockito, MockMvc), including overbooking
 - [ ] Stage 8: Dockerfile and deployment to Render with a Neon database
