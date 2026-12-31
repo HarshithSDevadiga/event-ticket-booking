@@ -11,7 +11,7 @@ A single-service event ticket booking web application built with Spring Boot and
 - BCrypt password hashing
 - PostgreSQL
 - springdoc-openapi 3.3.1 (Swagger UI)
-- Plain HTML, CSS and JavaScript frontend (added in Stage 6)
+- Plain HTML, CSS and JavaScript frontend served from `src/main/resources/static` (no build step)
 
 ## Prerequisites
 
@@ -76,6 +76,7 @@ Use a long random value for `JWT_SECRET` and different values from the placehold
 .\mvnw.cmd spring-boot:run
 ```
 
+- Web app: <http://localhost:8080/>
 - API base URL: <http://localhost:8080>
 - Database health check: <http://localhost:8080/api/health>
 - Swagger UI: <http://localhost:8080/swagger-ui/index.html>
@@ -102,6 +103,7 @@ Authorization: Bearer <token>
 | Access | Endpoints |
 | --- | --- |
 | Public | `GET /api/health`, `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/events`, `GET /api/events/{id}`, Swagger UI and OpenAPI docs |
+| Public (static frontend) | `GET /`, `/index.html`, `/event.html`, `/login.html`, `/register.html`, `/bookings.html`, `/admin.html`, `/css/**`, `/js/**`, `/favicon.svg`, `/favicon.ico` |
 | `USER` or `ADMIN` | `GET /api/auth/me` |
 | `USER` only | `POST /api/bookings`, `GET /api/bookings`, `DELETE /api/bookings/{id}` |
 | `ADMIN` only | `POST /api/events`, `PUT /api/events/{id}`, `DELETE /api/events/{id}`, `GET /api/events/{id}/bookings`, and any other non-`GET` path under `/api/events/**` |
@@ -289,6 +291,32 @@ All errors use one JSON shape, including authentication and authorization failur
 
 `fieldErrors` is always present and is an empty array for non-validation errors. `401` responses from protected endpoints include a `WWW-Authenticate` header.
 
+## Web frontend
+
+The browser app is a multi-page static site served by the same Spring Boot service. It uses plain HTML, one stylesheet and ES modules with no framework, bundler or inline scripts or styles; the pages call the same `/api/**` endpoints documented above.
+
+| Page | Purpose |
+| --- | --- |
+| `/` or `/index.html` | Public event catalogue with search and pagination (6 events per page) |
+| `/event.html?id={id}` | Event details; booking form for signed-in `USER` accounts |
+| `/login.html`, `/register.html` | Sign in and create a `USER` account |
+| `/bookings.html` | The signed-in user's bookings with inline cancel confirmation (5 per page) |
+| `/admin.html` | `ADMIN` dashboard: create, edit and delete events, and view bookings per event (6 events and 5 bookings per page) |
+
+Behaviour:
+
+- The session (JWT and user summary) is kept in `localStorage` under `eventTickets.session.v1`. Logging out clears it. An expired or rejected token clears the session and sends the user to the login page.
+- After login or registration the app returns only to a safe in-app page (`next` parameter); external or unknown targets fall back to the role's home page. `next` is preserved between the login and register links.
+- Role gates: `admin.html` explains that it is for administrators when opened by a `USER`, and `bookings.html` explains that it is for user accounts when opened by an `ADMIN`. Events can be browsed by anyone.
+- Admin accounts cannot book seats: the event page explains that a user account is required and offers to sign in as a user. Past events show the booking as closed; sold-out events show the sold-out state.
+- Forms validate input in the browser using the same rules as the API and also display server-side validation messages next to the fields. Other API errors appear as an alert on the page.
+- If a booking or cancellation fails with a conflict (for example seats were taken or the booking was already cancelled elsewhere), the page reloads the latest event or booking list and keeps the error visible, so the user can retry.
+- Prices are displayed in Indian rupees (`en-IN`, `₹`). Event date-times are shown as the local date-time entered by the admin; booking timestamps are shown in the browser's local time zone.
+- Destructive actions (cancel booking, delete event) use an inline confirmation step instead of browser dialogs. `Escape` or the secondary button closes the step and returns focus to the trigger.
+- All dynamic text is inserted with DOM APIs and `textContent`; user or event content is never parsed as HTML.
+
+Every page carries a strict Content Security Policy (`default-src 'self'; script-src 'self'; style-src 'self'; ...`) and is served with the same security headers as the rest of the application.
+
 ## Project layout
 
 ```text
@@ -303,6 +331,7 @@ src/main/java/com/example/eventticket
   service/      Business logic (events, bookings, auth, JWT, health)
 src/main/resources
   application.properties
+  static/       Frontend pages, CSS, ES module scripts and favicon
 ```
 
 ## Build progress
@@ -312,6 +341,6 @@ src/main/resources
 - [x] Stage 3: Validation and error handling
 - [x] Stage 4: Users, JWT and roles
 - [x] Stage 5: Booking and cancelling
-- [ ] Stage 6: Frontend pages
+- [x] Stage 6: Frontend pages
 - [ ] Stage 7: Tests (JUnit, Mockito, MockMvc), including overbooking
 - [ ] Stage 8: Dockerfile and deployment to Render with a Neon database

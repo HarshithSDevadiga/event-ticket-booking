@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+    <meta name="description" content="View event details and book seats.">
+    <title>Event details | Event Tickets</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+
+<header class="site-header">
+    <div class="container header-inner">
+        <a class="brand" href="index.html" aria-label="Event Tickets home">
+            <span class="brand-mark" aria-hidden="true">ET</span>
+            <span class="brand-name">Event Tickets</span>
+        </a>
+        <nav class="site-nav" aria-label="Primary">
+            <ul class="nav-list" id="site-nav-list">
+                <li><a href="index.html">Browse events</a></li>
+            </ul>
+        </nav>
+        <div class="session-area" id="session-area"></div>
+    </div>
+</header>
+
+<main id="main" class="page" tabindex="-1">
+    <div id="page-flash" class="container flash-slot" hidden></div>
+
+    <div class="container page-pad">
+        <p class="back-link"><a href="index.html">Back to events</a></p>
+
+        <div id="event-feedback" class="stack feedback-block"></div>
+
+        <div id="event-loading" class="state-panel state-panel-loading" role="status">
+            <p class="state-title">Loading event...</p>
+            <p class="state-text">Fetching event details.</p>
+        </div>
+
+        <article id="event-details" hidden>
+            <div class="detail-grid">
+                <div class="detail-main">
+                    <div class="detail-topline">
+                        <span id="event-status" class="pill"></span>
+                    </div>
+                    <h1 id="event-title" class="detail-title"></h1>
+                    <dl class="detail-meta">
+                        <div>
+                            <dt>Date and time</dt>
+                            <dd id="event-date"></dd>
+                        </div>
+                        <div>
+                            <dt>Venue</dt>
+                            <dd id="event-venue"></dd>
+                        </div>
+                        <div>
+                            <dt>Seats</dt>
+                            <dd id="event-seats"></dd>
+                        </div>
+                    </dl>
+                    <section class="detail-section" aria-labelledby="about-heading">
+                        <h2 id="about-heading">About this event</h2>
+                        <p id="event-description" class="detail-description"></p>
+                    </section>
+                </div>
+
+                <aside class="booking-card" aria-labelledby="booking-heading">
+                    <p class="eyebrow">Booking</p>
+                    <h2 id="booking-heading">Reserve your seats</h2>
+
+                    <dl class="booking-facts">
+                        <div>
+                            <dt>Price per seat</dt>
+                            <dd id="booking-price" class="price-fact"></dd>
+                        </div>
+                        <div>
+                            <dt>Availability</dt>
+                            <dd id="booking-availability"></dd>
+                        </div>
+                    </dl>
+
+                    <div id="booking-success" class="stack booking-success"></div>
+                    <div id="booking-note"></div>
+                    <div id="booking-feedback" class="stack booking-feedback"></div>
+
+                    <form id="booking-form" class="booking-form" novalidate hidden>
+                        <div class="field">
+                            <label for="seats">Number of seats</label>
+                            <input id="seats" name="seats" type="number" min="1" step="1" inputmode="numeric" value="1" aria-describedby="seats-hint seats-error">
+                            <p id="seats-hint" class="field-hint"></p>
+                            <p id="seats-error" class="field-error" data-error-for="seats" role="alert" hidden></p>
+                        </div>
+                        <div class="booking-total">
+                            <span>Total</span>
+                            <strong id="booking-total" class="total-amount"></strong>
+                        </div>
+                        <button id="booking-submit" type="submit" class="btn btn-primary btn-block">Book seats</button>
+                        <p class="form-note">Final availability is checked when you confirm the booking.</p>
+                    </form>
+                </aside>
+            </div>
+        </article>
+    </div>
+</main>
+
+<footer class="site-footer">
+    <div class="container footer-inner">
+        <p>Event Tickets</p>
+        <p><a href="/swagger-ui/index.html">API documentation</a></p>
+    </div>
+</footer>
+
+<script type="module" src="js/event-detail.js"></script>
+</body>
+</html>

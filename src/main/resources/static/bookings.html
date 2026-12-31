@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+    <meta name="description" content="Review and cancel your event bookings.">
+    <title>My bookings | Event Tickets</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+
+<header class="site-header">
+    <div class="container header-inner">
+        <a class="brand" href="index.html" aria-label="Event Tickets home">
+            <span class="brand-mark" aria-hidden="true">ET</span>
+            <span class="brand-name">Event Tickets</span>
+        </a>
+        <nav class="site-nav" aria-label="Primary">
+            <ul class="nav-list" id="site-nav-list">
+                <li><a href="index.html">Browse events</a></li>
+            </ul>
+        </nav>
+        <div class="session-area" id="session-area"></div>
+    </div>
+</header>
+
+<main id="main" class="page" tabindex="-1">
+    <div id="page-flash" class="container flash-slot" hidden></div>
+
+    <div class="container page-pad">
+        <header class="page-head">
+            <p class="eyebrow">Your account</p>
+            <h1>My bookings</h1>
+            <p class="lead">Review your reservations and cancel any you no longer need. Cancelled bookings stay in your history.</p>
+        </header>
+
+        <div id="bookings-feedback" class="stack feedback-block"></div>
+        <p id="bookings-summary" class="list-summary" role="status" aria-live="polite" hidden></p>
+
+        <div id="bookings-root">
+            <div class="state-panel state-panel-loading" role="status">
+                <p class="state-title">Loading bookings...</p>
+                <p class="state-text">Fetching your reservations.</p>
+            </div>
+        </div>
+
+        <div id="bookings-pagination"></div>
+    </div>
+</main>
+
+<footer class="site-footer">
+    <div class="container footer-inner">
+        <p>Event Tickets</p>
+        <p><a href="/swagger-ui/index.html">API documentation</a></p>
+    </div>
+</footer>
+
+<script type="module" src="js/bookings.js"></script>
+</body>
+</html>

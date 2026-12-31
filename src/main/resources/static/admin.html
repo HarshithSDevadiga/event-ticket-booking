@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+    <meta name="description" content="Create, edit, and delete events and review event bookings.">
+    <title>Manage events | Event Tickets</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+
+<header class="site-header">
+    <div class="container header-inner">
+        <a class="brand" href="index.html" aria-label="Event Tickets home">
+            <span class="brand-mark" aria-hidden="true">ET</span>
+            <span class="brand-name">Event Tickets</span>
+        </a>
+        <nav class="site-nav" aria-label="Primary">
+            <ul class="nav-list" id="site-nav-list">
+                <li><a href="index.html">Browse events</a></li>
+            </ul>
+        </nav>
+        <div class="session-area" id="session-area"></div>
+    </div>
+</header>
+
+<main id="main" class="page" tabindex="-1">
+    <div id="page-flash" class="container flash-slot" hidden></div>
+
+    <div class="container page-pad">
+        <div id="admin-gate" hidden></div>
+
+        <div id="admin-app" hidden>
+            <header class="page-head page-head-row">
+                <div>
+                    <p class="eyebrow">Administration</p>
+                    <h1>Manage events</h1>
+                    <p class="lead">Create and edit events, review bookings for each event, and delete events that have no bookings.</p>
+                </div>
+                <button id="new-event-btn" class="btn btn-primary" type="button">Create event</button>
+            </header>
+
+            <div id="admin-feedback" class="stack feedback-block"></div>
+
+            <section id="event-form-panel" class="panel" aria-labelledby="event-form-title" hidden>
+                <div class="panel-head">
+                    <div>
+                        <p id="event-form-eyebrow" class="eyebrow">New event</p>
+                        <h2 id="event-form-title">Create event</h2>
+                        <p id="event-form-subtitle" class="panel-subtitle"></p>
+                    </div>
+                    <button id="close-form-btn" class="btn btn-ghost btn-small" type="button">Close</button>
+                </div>
+
+                <div id="event-form-feedback" class="stack panel-feedback"></div>
+
+                <form id="event-form" novalidate>
+                    <div class="form-grid">
+                        <div class="field field-full">
+                            <label for="event-title">Title</label>
+                            <input id="event-title" name="title" type="text" maxlength="200" autocomplete="off" aria-describedby="title-error">
+                            <p class="field-error" id="title-error" data-error-for="title" role="alert" hidden></p>
+                        </div>
+                        <div class="field field-full">
+                            <label for="event-venue">Venue</label>
+                            <input id="event-venue" name="venue" type="text" maxlength="255" autocomplete="off" aria-describedby="venue-error">
+                            <p class="field-error" id="venue-error" data-error-for="venue" role="alert" hidden></p>
+                        </div>
+                    </div>
+
+                    <div class="form-grid form-grid-3">
+                        <div class="field">
+                            <label for="event-date">Date and time</label>
+                            <input id="event-date" name="dateTime" type="datetime-local" step="60" aria-describedby="dateTime-hint dateTime-error">
+                            <p id="dateTime-hint" class="field-hint">Local date and time.</p>
+                            <p class="field-error" id="dateTime-error" data-error-for="dateTime" role="alert" hidden></p>
+                        </div>
+                        <div class="field">
+                            <label for="event-seats">Total seats</label>
+                            <input id="event-seats" name="totalSeats" type="number" min="1" step="1" inputmode="numeric" aria-describedby="totalSeats-hint totalSeats-error">
+                            <p id="totalSeats-hint" class="field-hint">Total capacity, at least 1.</p>
+                            <p class="field-error" id="totalSeats-error" data-error-for="totalSeats" role="alert" hidden></p>
+                        </div>
+                        <div class="field">
+                            <label for="event-price">Price per seat (₹)</label>
+                            <input id="event-price" name="price" type="number" min="0" step="0.01" inputmode="decimal" aria-describedby="price-hint price-error">
+                            <p id="price-hint" class="field-hint">Up to 2 decimal places.</p>
+                            <p class="field-error" id="price-error" data-error-for="price" role="alert" hidden></p>
+                        </div>
+                    </div>
+
+                    <div class="form-grid form-grid-single">
+                        <div class="field">
+                            <label for="event-description">Description</label>
+                            <textarea id="event-description" name="description" rows="5" maxlength="4000" aria-describedby="description-hint description-error"></textarea>
+                            <p id="description-hint" class="field-hint">Up to 4,000 characters. Line breaks are preserved.</p>
+                            <p class="field-error" id="description-error" data-error-for="description" role="alert" hidden></p>
+                        </div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button id="event-submit-btn" type="submit" class="btn btn-primary">Create event</button>
+                        <button id="cancel-form-btn" type="button" class="btn btn-secondary">Cancel</button>
+                    </div>
+                </form>
+            </section>
+
+            <section id="event-bookings-panel" class="panel" aria-labelledby="event-bookings-title" hidden>
+                <div class="panel-head">
+                    <div>
+                        <p class="eyebrow">Bookings</p>
+                        <h2 id="event-bookings-title">Event bookings</h2>
+                        <p id="event-bookings-subtitle" class="panel-subtitle"></p>
+                    </div>
+                    <button id="close-bookings-btn" class="btn btn-ghost btn-small" type="button">Close</button>
+                </div>
+
+                <p id="event-bookings-summary" class="list-summary" role="status" aria-live="polite" hidden></p>
+                <div id="event-bookings-root"></div>
+                <div id="event-bookings-pagination"></div>
+            </section>
+
+            <section class="list-section" aria-labelledby="admin-events-heading">
+                <div class="list-toolbar">
+                    <div>
+                        <h2 id="admin-events-heading" class="section-title">All events</h2>
+                        <p id="admin-summary" class="muted" role="status" aria-live="polite"></p>
+                    </div>
+                    <form id="admin-search-form" class="search-inline" role="search" novalidate>
+                        <label class="sr-only" for="admin-search-input">Search events</label>
+                        <input id="admin-search-input" name="search" type="search" maxlength="200" placeholder="Search events" autocomplete="off">
+                        <button class="btn btn-secondary" type="submit">Search</button>
+                        <button id="admin-clear-search" class="btn btn-ghost" type="button" hidden>Clear</button>
+                    </form>
+                </div>
+
+                <div id="admin-events-root">
+                    <div class="state-panel state-panel-loading" role="status">
+                        <p class="state-title">Loading events...</p>
+                        <p class="state-text">Fetching events from the server.</p>
+                    </div>
+                </div>
+                <div id="admin-events-pagination"></div>
+            </section>
+        </div>
+    </div>
+</main>
+
+<footer class="site-footer">
+    <div class="container footer-inner">
+        <p>Event Tickets</p>
+        <p><a href="/swagger-ui/index.html">API documentation</a></p>
+    </div>
+</footer>
+
+<script type="module" src="js/admin.js"></script>
+</body>
+</html>
