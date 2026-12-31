@@ -6,6 +6,11 @@ import com.example.eventticket.dto.PageResponse;
 import com.example.eventticket.service.EventService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -34,7 +39,7 @@ public class EventController {
 
     @PostMapping
     @Operation(summary = "Create an event")
-    public ResponseEntity<EventResponse> create(@RequestBody EventRequest request) {
+    public ResponseEntity<EventResponse> create(@Valid @RequestBody EventRequest request) {
         EventResponse created = eventService.create(request);
         return ResponseEntity.created(URI.create("/api/events/" + created.id())).body(created);
     }
@@ -42,29 +47,42 @@ public class EventController {
     @GetMapping
     @Operation(summary = "List events with pagination and optional search")
     public PageResponse<EventResponse> list(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size,
-            @RequestParam(required = false) String search
+            @RequestParam(defaultValue = "0")
+            @Min(value = 0, message = "Page must be at least 0")
+            int page,
+
+            @RequestParam(defaultValue = "10")
+            @Min(value = 1, message = "Size must be at least 1")
+            @Max(value = 100, message = "Size must be at most 100")
+            int size,
+
+            @RequestParam(required = false)
+            @Size(max = 200, message = "Search must be at most 200 characters")
+            String search
     ) {
         return eventService.list(page, size, search);
     }
 
     @GetMapping("/{id}")
     @Operation(summary = "Get one event by id")
-    public EventResponse getById(@PathVariable Long id) {
+    public EventResponse getById(
+            @PathVariable @Positive(message = "Event id must be positive") Long id) {
         return eventService.getById(id);
     }
 
     @PutMapping("/{id}")
     @Operation(summary = "Update an event")
-    public EventResponse update(@PathVariable Long id, @RequestBody EventRequest request) {
+    public EventResponse update(
+            @PathVariable @Positive(message = "Event id must be positive") Long id,
+            @Valid @RequestBody EventRequest request) {
         return eventService.update(id, request);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Delete an event")
-    public void delete(@PathVariable Long id) {
+    public void delete(
+            @PathVariable @Positive(message = "Event id must be positive") Long id) {
         eventService.delete(id);
     }
 }

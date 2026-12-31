@@ -91,27 +91,65 @@ Event request body:
 
 `availableSeats` starts at `totalSeats`. Updates keep already-booked seats intact; reducing `totalSeats` below the number of booked seats is rejected.
 
+Validation rules for events:
+
+- `title`: required, at most 200 characters
+- `description`: required, at most 4000 characters
+- `venue`: required, at most 255 characters
+- `dateTime`: required, ISO local date-time (`YYYY-MM-DDTHH:mm:ss`)
+- `totalSeats`: required, at least 1
+- `price`: required, not negative, at most 10 integer digits and 2 decimal places
+- list parameters: `page >= 0`, `1 <= size <= 100`, `search` at most 200 characters
+- path `id`: positive number
+
+### Errors
+
+All application errors use one JSON shape:
+
+```json
+{
+  "timestamp": "2026-12-31T10:45:13.338Z",
+  "status": 400,
+  "code": "VALIDATION_ERROR",
+  "message": "Validation failed",
+  "path": "/api/events",
+  "fieldErrors": [
+    { "field": "title", "message": "Title is required" }
+  ]
+}
+```
+
+- `400` `VALIDATION_ERROR`: request body or parameter validation failed (`fieldErrors` lists each problem)
+- `400` `INVALID_REQUEST`: malformed JSON, missing body, or wrong parameter type
+- `404` `NOT_FOUND`: event or route not found
+- `405` `METHOD_NOT_ALLOWED`: HTTP method not supported by the endpoint
+- `409` `CONFLICT`: request breaks a business rule (for example, reducing seats below booked seats)
+- `409` `CONCURRENCY_CONFLICT`: concurrent update detected by `@Version`
+- `415` `UNSUPPORTED_MEDIA_TYPE`: request body is not JSON
+- `500` `INTERNAL_ERROR`: unexpected server error (details are logged, not returned)
+
+`fieldErrors` is always present and is an empty array for non-validation errors.
+
 ## Project layout
 
 ```text
 src/main/java/com/example/eventticket
   config/       Spring configuration (security, OpenAPI)
   controller/   REST controllers
-  dto/          Request and response records
+  dto/          Request, response and error records
   entity/       JPA entities
+  exception/    Custom exceptions and global error handler
   repository/   Spring Data repositories
   service/      Business logic
 src/main/resources
   application.properties
 ```
 
-Validation annotations, exception handling and the global error format are added in Stage 3.
-
 ## Build progress
 
 - [x] Stage 1: Project setup and database connection
 - [x] Stage 2: Event CRUD
-- [ ] Stage 3: Validation and error handling
+- [x] Stage 3: Validation and error handling
 - [ ] Stage 4: Users, JWT and roles
 - [ ] Stage 5: Booking and cancelling
 - [ ] Stage 6: Frontend pages

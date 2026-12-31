@@ -4,15 +4,15 @@ import com.example.eventticket.dto.EventRequest;
 import com.example.eventticket.dto.EventResponse;
 import com.example.eventticket.dto.PageResponse;
 import com.example.eventticket.entity.Event;
+import com.example.eventticket.exception.ConflictException;
+import com.example.eventticket.exception.ResourceNotFoundException;
 import com.example.eventticket.repository.EventRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class EventService {
@@ -69,10 +69,8 @@ public class EventService {
 
         int bookedSeats = event.getTotalSeats() - event.getAvailableSeats();
         if (request.totalSeats() < bookedSeats) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Total seats cannot be less than the " + bookedSeats + " seats already booked"
-            );
+            throw new ConflictException(
+                    "Total seats cannot be less than the " + bookedSeats + " seats already booked");
         }
 
         event.setTitle(request.title());
@@ -94,7 +92,7 @@ public class EventService {
 
     private Event findEvent(Long id) {
         return eventRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Event not found"));
     }
 
     private EventResponse toResponse(Event event) {
